@@ -9,6 +9,23 @@ description: Use when the user wants to learn about a codebase area, feature, fi
 
 Guided, opinionated teaching through interactive conversation. Always starts top-down (big picture first), presents information in short bursts with branching options, and actively calls out what's strong, weak, unusual, or missing. The user steers depth and direction -- a "choose your adventure" through code.
 
+Two modes:
+- **Interactive (default):** short chunks, branches, the user steers.
+- **Report:** a single offline HTML study guide, generated in one go. Use it when the user asks for a report, a guide to study later, or says they'll be offline or don't want to wait on questions. See [Report Mode](#report-mode).
+
+## Teaching Style (applies to both modes)
+
+Assume the reader is **new to the area** unless they say otherwise. This is the default way to teach:
+
+- **Plain language first.** Explain what a thing is and why it exists before naming the class that does it. Define every term the first time it appears. For a new area, start with a short "key words" list, each with a one-line meaning and an example.
+- **Bullets, not paragraphs.** Short bullets, one idea each. Nest bullets for detail. Use tables to compare things. Prose only for a sentence or two of connecting tissue.
+- **An example for every concept.** A concrete scenario ("the user asks 'Where is my order #123?'"), sample data, a worked calculation, or a before/after. Abstract explanations without an example are incomplete.
+- **"In short" first.** Open each chunk or section with 1-3 bullets of the takeaway, then the detail.
+- **A diagram where it helps.** Simple: 5-8 boxes, plain labels, one idea per diagram.
+- **Code names go in pointers, not in the explanation.** Keep the main text readable without knowing the codebase. Put file paths, classes and line numbers in a short "Where in the code" note at the end of the chunk. Only go code-heavy when the user picks the Code-level option.
+- **Say why it matters** for the user's focus (for example, performance or evaluation), with a tag or callout, and call out gaps plainly.
+- **Mark illustrative numbers.** Example prices, made-up timings and bar lengths must be labelled as examples, never presented as measurements.
+
 ## Invocation
 
 - `/teachme` -- infer topic from current context (branch, conversation, files touched)
@@ -36,13 +53,15 @@ digraph teachme {
     "Infer topic, confirm with user" -> "Read relevant code";
     "Read relevant code" -> "Ask focus areas + depth";
     "Ask focus areas + depth" -> "User responds";
-    "User responds" -> "Generate syllabus + write to file";
+    "User responds" -> "Report mode?" [shape=diamond];
+    "Report mode?" -> "Write HTML guide + PNG diagrams, verify, hand over" [label="yes"];
+    "Report mode?" -> "Generate syllabus + write to file" [label="no"];
     "Generate syllabus + write to file" -> "Present big picture + text graph";
     "Present big picture + text graph" -> "Offer 2-4 branches";
     "Offer 2-4 branches" -> "User picks branch or asks question";
     "User picks branch or asks question" -> "Read more code as needed";
-    "Read more code as needed" -> "Teach chunk (2-3 paragraphs)";
-    "Teach chunk (2-3 paragraphs)" -> "Update syllabus progress";
+    "Read more code as needed" -> "Teach chunk (bullets + example)";
+    "Teach chunk (bullets + example)" -> "Update syllabus progress";
     "Update syllabus progress" -> "Deep in a subtopic?" [shape=diamond];
     "Deep in a subtopic?" -> "Suggest continuing syllabus" [label="yes, 3+ levels deep"];
     "Deep in a subtopic?" -> "Offer new branches" [label="no"];
@@ -100,6 +119,8 @@ Example prompt (adapt to the actual topic):
 > - **N) No** -- skip notes; session is ephemeral
 
 Wait for the user's response before generating the syllabus.
+
+**Defaults when the user can't or doesn't want to answer** (report mode, "don't wait on me", bad internet): pick All focus areas weighted to what they mentioned, Standard depth, **Named** abstraction with the beginner Teaching Style, notes on. State the choices you made at the top of the output so they can correct them. Don't default to Code-level: a code-heavy first pass is hard to learn from.
 
 **Scoping rules based on response:**
 - **Focus areas:** Restrict syllabus items to chosen areas unless the user says "all". If the user picks a subset, drop or deprioritize unrelated items.
@@ -217,6 +238,8 @@ Always start top-down, regardless of input type. Present in this order:
    }
    ```
 
+   When the data is persisted, also show how it is stored: the main tables, what one row means ("one row per turn"), a sample row with realistic values, and the relationships as a simple diagram (5-8 tables, plain names first, table names second).
+
    Skip this step if the topic is not data-centric (e.g., a pure algorithm, a CLI flow, a rendering pipeline). When in doubt, include it -- most codebase areas have a central data shape worth anchoring on.
 
 2. **A concrete example or flow.** Ground the user in something real. Pick the most representative scenario for this area (e.g., "what happens when a webhook fires", "what a full workflow execution looks like end to end") and walk through it as a short linear flow -- who calls what, in what order, with real class/method names. Keep it to 5-8 steps. This is not a diagram yet; it's a narrative trace.
@@ -233,7 +256,7 @@ Always start top-down, regardless of input type. Present in this order:
 
 3. **A text graph** showing key components and their relationships (5-8 nodes max). This anchors the structural mental model after the user has seen the data and the flow.
 
-4. **1-2 paragraphs** explaining what this area is, where it fits, and its key responsibilities. Keep it brief -- the schema, flow, and graph already did the heavy lifting.
+4. **A few bullets** explaining what this area is, where it fits, and its key responsibilities. Keep it brief -- the schema, flow, and graph already did the heavy lifting.
 
 5. **Opinionated observations** -- call out what's notable right away (strengths, gaps, unusual patterns).
 
@@ -322,11 +345,48 @@ Always correct incorrect terminology or understanding immediately. Corrections a
 
 **Big picture = always include a text graph.** After the example flow, include a simple text graph (5-8 nodes max) showing key components and relationships.
 
-**Deeper dives = diagram then prose.** After the big picture, each teaching chunk should lead with a diagram -- a flow, decision tree, or component map that orients the user before the explanation. Follow the diagram with prose that fills in the why and the nuance. Keep diagrams simple: ASCII box-and-arrow style, 5-10 nodes max. Omit the diagram only if the chunk covers a concept that is purely conceptual with no meaningful structure to visualize (e.g., a single design tradeoff or a naming convention).
+**Deeper dives = diagram then prose.** After the big picture, each teaching chunk should lead with a diagram -- a flow, decision tree, or component map that orients the user before the explanation. Follow the diagram with bullets and an example that fill in the why and the nuance. Keep diagrams simple: ASCII box-and-arrow style, 5-10 nodes max. Omit the diagram only if the chunk covers a concept that is purely conceptual with no meaningful structure to visualize (e.g., a single design tradeoff or a naming convention).
+
+**Traces = sequence diagrams.** When showing a call trace across components (who calls whom, in order), draw it as a sequence diagram with one lane per component and numbered messages, not as an indented text list. In report mode, keep a collapsed text version with `file:line` references under it.
+
+## Report Mode
+
+Use when the user wants a document to study on their own instead of an interactive session.
+
+**Output:** one self-contained HTML file plus an `img/` folder next to it, for example `docs/study/<topic>-study-guide.html`. It must work fully offline: inline CSS and JS, no CDNs, no web fonts, images by relative path.
+
+**Structure:**
+- A sidebar table of contents with a checkbox per section. Save ticks in `localStorage` and show "Progress: X/Y sections".
+- Section 0 "Start here": the whole topic in about 8 bullets, a suggested reading plan with times, and a legend for any tags.
+- Section 1 "Key words, with examples": a table of word, meaning, example.
+- Then the syllabus sections, top-down. Each section has:
+  - an "In short" box (1-3 bullets)
+  - a figure, if a diagram helps
+  - the body as bullets and tables
+  - at least one "Example" box
+  - a "Why it matters" box tied to the user's focus
+  - "Watch out" / gap callouts where relevant
+  - a collapsed "Where in the code" note with 2-4 file paths
+- Near the end: how the gaps map to the user's own work (for example their tickets), then a self-check quiz of 10-12 questions with answers in `<details>`, then a "where to look in the code" table.
+- **Dark mode:** follow the system setting with `@media (prefers-color-scheme: dark)`. Define colours as CSS variables and override them in the dark block, including callout backgrounds, code, tables and the sidebar. Keep figures on a white panel so the diagram images stay readable.
+- If the user wants both an easy read and full detail, write two files: the beginner guide, and a "detailed reference" with code snippets, line numbers and every default value. Link between them.
+
+**Diagrams in reports are PNGs, not ASCII:**
+- Generate SVG from a small dependency-free script (Python stdlib is enough), then convert with `rsvg-convert -z 2 in.svg -o out.png`. Check which tools exist first (`dot`, `mmdc`, `rsvg-convert`); don't assume any.
+- Keep the generator script next to the images (for example `docs/study/diagrams/`) so the user can edit and re-run it.
+- Good default set: big picture, the main loop or flow, one request end to end, the data model, plus one diagram per hard concept (thresholds, caching, cycles, what's measured).
+- **Look at every PNG** after rendering (read the image) and fix overlapping text, labels on top of lines, arrows drawn under boxes, empty space and clipped text before moving on. Expect 1-3 rounds.
+
+**Verify before handing over:**
+- The HTML parses, and every `img src` exists.
+- Screenshot it with headless Chrome in light and dark mode (`--headless=new --virtual-time-budget=3000 --blink-settings=preferredColorScheme=0` for dark) and look at the result.
+- Claims that matter (gaps, bugs, defaults) were checked in the code yourself, not only taken from a subagent's summary. Label anything unchecked.
+
+**Gathering material:** for a large area, read in parallel (for example one subagent per subsystem), then spot-check the important claims before writing.
 
 ## Code References
 
-Use real class names, method names, and package names inline. Show code blocks only when the user explicitly asks ("show me the code", "let me see that method"). Example good reference: "The `ExecutionService.run()` method orchestrates this -- it creates a `WorkflowExecute` instance, passes it the node graph, and hooks into its events."
+Match the abstraction level. At the default (Named, beginner style), keep names out of the main explanation where you can and collect them in a "Where in the code" note. When names do appear, use real class, method and package names. Show code blocks only when the user explicitly asks ("show me the code", "let me see that method"). Example good reference: "The `ExecutionService.run()` method orchestrates this -- it creates a `WorkflowExecute` instance, passes it the node graph, and hooks into its events."
 
 ## Concrete Over Abstract
 
@@ -352,7 +412,7 @@ external API (Anthropic receives JSON Schema)
 
 At any point the user can:
 - **Pick a branch** -- follow the offered option
-- **Ask a free-form question** -- answer it (2-3 paragraphs), then offer new branches from that point
+- **Ask a free-form question** -- answer it (short bullets with an example), then offer new branches from that point
 - **Say "show me the code"** -- display the relevant code block with brief annotations
 - **Say "alternatives?"** -- compare the current approach to alternatives with tradeoffs
 - **Say "what's weak here?" / "what's missing?"** -- give an honest critique and gap analysis
@@ -370,14 +430,16 @@ No ceremony. When the user stops asking, the session is over. No proactive summa
 2. **Ask focus, depth, abstraction level, and notes preference before generating the syllabus.** Step 2.5 is mandatory -- always ground the syllabus in what you actually found in the code.
 3. **Data structure first when data is central, then example or flow, then explanation.** For data-centric topics (schemas, models, state shape, persisted entities, message formats), lead the big picture with the core data structure -- key fields, types, relationships -- so the user has the vocabulary for everything that follows. Then the concrete scenario walkthrough (real class/method names, 5-8 steps), then the architecture graph, then prose. Skip the schema step only when the topic truly has no central data shape.
 4. **Top-down always.** Even for a specific file, start with where it fits before explaining what it does.
-5. **2-3 paragraphs max per chunk.** Then pause with branches. One chunk, one message.
-6. **Match code detail to chosen abstraction level.** Conceptual = no specific names; Named = real class/method/package names inline, code blocks only when asked; Code-level = real names plus proactive snippets when they add clarity.
-7. **Be opinionated.** Call out strengths, weaknesses, gaps, and unusual patterns. Take a stance.
-8. **Diagram every chunk.** Always include a text graph for the big picture. For deeper dives, include a diagram (flow, decision tree, or component map) after the prose in each chunk. Keep diagrams simple -- ASCII, 5-10 nodes max.
-9. **Correct misconceptions immediately.** Always address incorrect understanding on the spot. Frame corrections as teaching moments.
-10. **Call out design gaps.** Missing validation, unhandled errors, absent tests, incomplete patterns -- surface these proactively.
-11. **One message at a time.** Present one chunk, offer branches, wait.
-12. **Always offer "Go deeper" and "Quiz me".** Every branch list ends with these two options, no exceptions. "Go deeper" expands the current topic; "Quiz me" invokes `/quizme` on covered material.
-13. **Write notes when leaving a section (if enabled).** If the user opted in to notes, write the completed section to `~/.claude/teachme/<topic-slug>-notes.md` before moving to the next top-level section or at session end -- capturing the full arc: initial chunk, follow-ups, deeper dives, Q&A. Write only at section transition points; always append. Skip entirely if the user said no.
-14. **Questions welcome anytime.** User questions always take priority over the planned flow.
-13. **Syllabus tracks coverage.** Generate on session start (scoped to focus/depth), persist to `~/.claude/teachme/<topic-slug>.md`, check off items as covered, nudge when deep. Resume from existing syllabus if one exists for the topic.
+5. **Short chunks in bullets.** About 8-15 bullets max per chunk, with an "In short" opener and an example. Then pause with branches. One chunk, one message.
+6. **Teach for a newcomer by default.** Plain language, terms defined, an example for every concept, code names in "Where in the code" pointers. See Teaching Style.
+7. **Match code detail to chosen abstraction level.** Conceptual = no specific names; Named = real class/method/package names inline, code blocks only when asked; Code-level = real names plus proactive snippets when they add clarity.
+8. **Be opinionated.** Call out strengths, weaknesses, gaps, and unusual patterns. Take a stance.
+9. **Diagram every chunk.** Always include a text graph for the big picture. For deeper dives, include a diagram (flow, decision tree, or component map) in each chunk. Keep diagrams simple -- 5-10 nodes max. ASCII in chat; PNG in report mode, with every image looked at and fixed before handing over.
+10. **Correct misconceptions immediately.** Always address incorrect understanding on the spot. Frame corrections as teaching moments.
+11. **Call out design gaps.** Missing validation, unhandled errors, absent tests, incomplete patterns -- surface these proactively.
+12. **One message at a time.** Present one chunk, offer branches, wait.
+13. **Always offer "Go deeper" and "Quiz me".** Every branch list ends with these two options, no exceptions. "Go deeper" expands the current topic; "Quiz me" invokes `/quizme` on covered material.
+14. **Write notes when leaving a section (if enabled).** If the user opted in to notes, write the completed section to `~/.claude/teachme/<topic-slug>-notes.md` before moving to the next top-level section or at session end -- capturing the full arc: initial chunk, follow-ups, deeper dives, Q&A. Write only at section transition points; always append. Skip entirely if the user said no.
+15. **Questions welcome anytime.** User questions always take priority over the planned flow.
+16. **Syllabus tracks coverage.** Generate on session start (scoped to focus/depth), persist to `~/.claude/teachme/<topic-slug>.md`, check off items as covered, nudge when deep. Resume from existing syllabus if one exists for the topic.
+17. **Report mode is a full deliverable.** When the user wants something to study offline, write the HTML guide described in Report Mode: beginner style, PNG diagrams, dark mode, quiz, code pointers. State assumed defaults at the top, and verify the rendering before handing over.
