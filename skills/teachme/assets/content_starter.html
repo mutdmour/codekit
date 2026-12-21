@@ -1,0 +1,73 @@
+<!--
+  teachme study guide content. Copy to docs/study/content.html, fill in, then run:
+    python3 <skill>/assets/build_guide.py content.html <topic>-study-guide.html --title "..." --subtitle "..." --shots shots
+  Every <h2 id="..."> becomes a sidebar entry with a checkbox.
+  Sections without data-nolint must have an "In short" box and an example box.
+  Components: box short / ex / why / warn / gap, figure, details "Where in the code",
+  tags t-strong / t-gap / t-prod / t-check. Delete these comments when done.
+-->
+<div class="box warn"><b>Choices I made for you (tell me to change any)</b>
+<ul>
+  <li><b>Scope:</b> …</li>
+  <li><b>Depth:</b> …</li>
+  <li><b>Code detail:</b> plain language; file names only in the collapsed "Where in the code" notes.</li>
+  <li><b>Numbers:</b> <span class="tag t-check">checked</span> means confirmed in code. "(docs only)" means not checked. Diagrams show structure, not measurements.</li>
+</ul></div>
+
+<h2 id="s0" data-nolint>0. Start here</h2>
+<div class="box short"><b>In short</b><ul><li>…one-sentence summary of the whole topic…</li></ul></div>
+<h3>The whole topic in 8 bullets</h3>
+<ol>
+  <li><b>…</b> …</li>
+</ol>
+<h3>Suggested reading plan</h3>
+<table>
+<tr><th>Time</th><th>Sections</th><th>Goal</th></tr>
+<tr><td>10 min</td><td>0 to 2</td><td>…</td></tr>
+</table>
+<h3>Legend</h3>
+<p><span class="tag t-strong">Strength</span> well-designed &nbsp; <span class="tag t-gap">Gap</span> weak, missing or contradictory &nbsp; <span class="tag t-prod">Product</span> relevant to the reader's work &nbsp; <span class="tag t-check">checked</span> confirmed in code</p>
+
+<h2 id="s1" data-nolint>1. Key words, with examples</h2>
+<table>
+<tr><th>Word</th><th>Meaning</th><th>Example</th></tr>
+<tr><td><b>…</b></td><td>…</td><td>…</td></tr>
+</table>
+
+<!-- One block like this per syllabus section, top-down. -->
+<h2 id="s2">2. …</h2>
+<div class="box short"><b>In short</b>
+<ul><li>…the takeaway…</li></ul></div>
+<figure><img src="img/big-picture.png" alt="…"><figcaption>…what to notice…</figcaption></figure>
+<ul>
+  <li><b>…</b> … <span class="tag t-check">checked</span></li>
+</ul>
+<div class="box ex"><b>Example: …</b>
+…a concrete scenario, sample row or before/after…</div>
+<div class="box why"><b>Why it matters</b> <span class="tag t-prod">Product</span>
+<ul><li>…tied to the reader's focus…</li></ul></div>
+<div class="box gap"><b>Gaps</b>
+<ul><li>…weak, missing, or docs contradicting code…</li></ul></div>
+<details><summary>Where in the code</summary><ul>
+<li><code>path/to/file</code>: …</li>
+</ul></details>
+
+<h2 id="gaps" data-nolint>Gaps, and what they mean for your work</h2>
+<table>
+<tr><th>Gap</th><th>Kind</th><th>What it means for you</th></tr>
+<tr><td>…</td><td>…</td><td>…</td></tr>
+</table>
+
+<h2 id="quiz" data-nolint>Self-check quiz</h2>
+<p>Answer each question in your head, then open the answer.</p>
+<ol class="quiz">
+<li>…question…
+<details><summary>Answer</summary>…</details></li>
+<!-- 10-12 questions -->
+</ol>
+
+<h2 id="code-map" data-nolint>Where to look in the code</h2>
+<table>
+<tr><th>Question</th><th>Look here</th></tr>
+<tr><td>…</td><td><code>…</code></td></tr>
+</table>

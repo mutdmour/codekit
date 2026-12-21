@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}}</title>
+<style>
+:root {
+  --bg: #ffffff; --fg: #1e293b; --muted: #64748b; --line: #e2e8f0;
+  --side: #f8fafc; --code: #f1f5f9; --link: #6d28d9;
+  --short-bg: #f5f3ff; --short-line: #7c3aed;
+  --ex-bg: #f0fdf4; --ex-line: #16a34a;
+  --why-bg: #eff6ff; --why-line: #2563eb;
+  --warn-bg: #fffbeb; --warn-line: #d97706;
+  --gap-bg: #fef2f2; --gap-line: #dc2626;
+  --th: #f1f5f9;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f172a; --fg: #e2e8f0; --muted: #94a3b8; --line: #334155;
+    --side: #111c33; --code: #1e293b; --link: #c4b5fd;
+    --short-bg: #1e1b3a; --short-line: #a78bfa;
+    --ex-bg: #0f2a1d; --ex-line: #4ade80;
+    --why-bg: #0f2240; --why-line: #60a5fa;
+    --warn-bg: #2b2210; --warn-line: #fbbf24;
+    --gap-bg: #2d1414; --gap-line: #f87171;
+    --th: #1e293b;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; background: var(--bg); color: var(--fg); }
+a { color: var(--link); }
+nav { position: fixed; top: 0; left: 0; bottom: 0; width: 290px; overflow-y: auto; background: var(--side); border-right: 1px solid var(--line); padding: 20px 16px; font-size: 14px; }
+nav h2 { font-size: 16px; margin: 0 0 4px; }
+nav .progress { color: var(--muted); margin-bottom: 12px; }
+nav .bar { height: 6px; background: var(--line); border-radius: 3px; margin-bottom: 14px; overflow: hidden; }
+nav .bar span { display: block; height: 100%; background: var(--short-line); width: 0; transition: width .2s; }
+nav ul { list-style: none; padding: 0; margin: 0; }
+nav li { display: flex; gap: 8px; align-items: flex-start; padding: 4px 0; }
+nav li input { margin-top: 4px; }
+nav li a { text-decoration: none; color: var(--fg); }
+nav li a:hover { color: var(--link); }
+main { margin-left: 290px; padding: 32px 48px 80px; max-width: 1040px; }
+h1 { font-size: 30px; margin: 0 0 6px; }
+h2 { font-size: 24px; margin: 56px 0 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+h3 { font-size: 18px; margin: 26px 0 8px; }
+.sub { color: var(--muted); margin-top: 0; }
+table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 15px; }
+th, td { border: 1px solid var(--line); padding: 7px 10px; text-align: left; vertical-align: top; }
+th { background: var(--th); }
+code { background: var(--code); padding: 1px 5px; border-radius: 4px; font-size: 14px; }
+.box { border-left: 4px solid; border-radius: 6px; padding: 10px 16px; margin: 14px 0; }
+.box > b:first-child { display: block; margin-bottom: 4px; }
+.box ul { margin: 4px 0; padding-left: 20px; }
+.short { background: var(--short-bg); border-color: var(--short-line); }
+.ex { background: var(--ex-bg); border-color: var(--ex-line); }
+.why { background: var(--why-bg); border-color: var(--why-line); }
+.warn { background: var(--warn-bg); border-color: var(--warn-line); }
+.gap { background: var(--gap-bg); border-color: var(--gap-line); }
+figure { margin: 18px 0; background: #ffffff; border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
+figure img { width: 100%; height: auto; display: block; }
+figcaption { color: #475569; font-size: 14px; margin-top: 6px; }
+details { border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px; margin: 12px 0; }
+details summary { cursor: pointer; font-weight: 600; }
+.tag { display: inline-block; font-size: 12px; font-weight: 700; padding: 1px 7px; border-radius: 10px; margin-right: 4px; vertical-align: 1px; }
+.t-strong { background: #dcfce7; color: #14532d; }
+.t-gap { background: #fee2e2; color: #7f1d1d; }
+.t-prod { background: #e0e7ff; color: #312e81; }
+.t-check { background: #f1f5f9; color: #334155; }
+.quiz li { margin-bottom: 10px; }
+.quiz details { margin: 4px 0 0; }
+@media (max-width: 900px) { nav { position: static; width: auto; } main { margin-left: 0; padding: 20px; } }
+</style>
+</head>
+<body>
+<nav>
+  <h2>{{TITLE}}</h2>
+  <div class="progress" id="progress">Progress: 0/{{SECTION_COUNT}} sections</div>
+  <div class="bar"><span id="bar"></span></div>
+  <ul id="toc">
+{{TOC}}
+  </ul>
+</nav>
+
+<main>
+<h1>{{TITLE}}</h1>
+<p class="sub">{{SUBTITLE}}</p>
+{{BODY}}
+</main>
+
+<script>
+(function () {
+  var key = '{{STORAGE_KEY}}';
+  var saved = {};
+  try { saved = JSON.parse(localStorage.getItem(key) || '{}'); } catch (e) {}
+  var boxes = document.querySelectorAll('#toc input[type=checkbox]');
+  function update() {
+    var done = 0;
+    boxes.forEach(function (b) { if (b.checked) done++; });
+    document.getElementById('progress').textContent = 'Progress: ' + done + '/' + boxes.length + ' sections';
+    document.getElementById('bar').style.width = (100 * done / boxes.length) + '%';
+  }
+  boxes.forEach(function (b) {
+    b.checked = !!saved[b.dataset.s];
+    b.addEventListener('change', function () {
+      saved[b.dataset.s] = b.checked;
+      try { localStorage.setItem(key, JSON.stringify(saved)); } catch (e) {}
+      update();
+    });
+  });
+  update();
+  var q = new URLSearchParams(location.search);
+  if (q.get('top')) document.querySelector('main').style.marginTop = (-q.get('top')) + 'px';
+  function measure() { document.documentElement.setAttribute('data-page-height', document.documentElement.scrollHeight); }
+  measure();
+  window.addEventListener('load', measure);
+})();
+</script>
+</body>
+</html>
