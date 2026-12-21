@@ -365,54 +365,69 @@ Always correct incorrect terminology or understanding immediately. Corrections a
 
 Use when the user wants a document to study on their own instead of an interactive session.
 
-**Output:** one self-contained HTML file plus an `img/` folder next to it, for example `docs/study/<topic>-study-guide.html`. It must work fully offline: inline CSS and JS, no CDNs, no web fonts, images by relative path.
+The skill ships the parts that never change. **Don't write CSS, JS, page layout, diagram drawing code or screenshot commands yourself.** Write only the content and the diagram definitions.
 
-**Where to save:**
+| Asset (in this skill's `assets/` folder) | What it does |
+|---|---|
+| `guide_template.html` | Page layout, styles, dark mode, sidebar with checkboxes and progress. Used by the builder; don't copy it. |
+| `build_guide.py` | Turns `content.html` into the guide. Builds the sidebar from each `<h2 id>`. Checks for missing images, unbalanced tags, sections without an "In short" or example box, and a quiz outside 10-12 questions. `--shots DIR` saves light and dark screenshots of the whole page in slices. |
+| `content_starter.html` | Skeleton of every section type, with the components: `box short / ex / why / warn / gap`, figure, "Where in the code" details, and tags. |
+| `diagrams.py` | Diagram library: boxes, shapes, groups, arrows with explicit routes, sequence diagrams. Every save prints layout warnings (arrows through boxes or titles or group labels, overlapping labels, text overflowing a box). |
+| `diagram_starter.py` | Example generator: a big picture, a decision flow, a sequence. |
+
+### Steps
+
+1. **Set up** in the output folder, for example `docs/study/`:
+   ```bash
+   A=<this skill's base directory>/assets
+   mkdir -p docs/study/diagrams
+   cp $A/diagrams.py $A/diagram_starter.py docs/study/diagrams/
+   mv docs/study/diagrams/diagram_starter.py docs/study/diagrams/make_diagrams.py
+   cp $A/content_starter.html docs/study/content.html
+   ```
+   Check that `rsvg-convert` exists (`brew install librsvg` if not).
+2. **Gather material** (see below). While the subagents work, write the diagrams in `make_diagrams.py`, one function per diagram.
+3. **Render diagrams:** run `python3 make_diagrams.py`. Fix **every** `WARN` line before you look at any image, then read each PNG once for anything the checks can't see.
+4. **Write `content.html`** from the starter, section by section.
+5. **Build and check:**
+   ```bash
+   python3 $A/build_guide.py docs/study/content.html docs/study/<topic>-study-guide.html \
+     --title "<Topic>: a study guide" --subtitle "Written <date>, from <repo> at <commit>" --shots /tmp/<topic>-shots
+   ```
+   Fix every `WARN`, or keep one on purpose and say why. Read at least the first light slice, the first dark slice and one slice with a diagram.
+6. **Hand over:** the guide's absolute path, what it covers, the defaults you chose, and the most important findings.
+
+### Where to save
 - If the topic has a workspace or notes repo (for example a project folder whose CLAUDE.md lists "where things live"), save the guide there, not in the code repo.
 - Follow that project's rules. If it says to commit at checkpoints, commit the guide.
 - If it has a "where things live" table, add a pointer to the guide.
 - Otherwise use `docs/study/` in the current directory.
 
-**Structure:**
-- A sidebar table of contents with a checkbox per section. Save ticks in `localStorage` and show "Progress: X/Y sections".
-- Section 0 "Start here": the whole topic in about 8 bullets, a suggested reading plan with times, and a legend for any tags.
-- Section 1 "Key words, with examples": a table of word, meaning, example.
-- Then the syllabus sections, top-down. Each section has:
-  - an "In short" box (1-3 bullets)
-  - a figure, if a diagram helps
-  - the body as bullets and tables
-  - at least one "Example" box
+### What goes in the content
+- A "Choices I made for you" box at the top: scope, depth, code detail, and what the tags mean.
+- Section 0 "Start here": the topic in about 8 bullets, a reading plan with times, the legend.
+- Section 1 "Key words, with examples": word, meaning, example.
+- Then the syllabus sections, top-down. Each has:
+  - an "In short" box
+  - a figure if a diagram helps
+  - bullets and tables
+  - at least one example box
   - a "Why it matters" box tied to the user's focus
-  - "Watch out" / gap callouts where relevant
-  - a collapsed "Where in the code" note with 2-4 file paths
-- At the top, a "Choices I made for you" box: scope, depth, code detail, and what the confidence tags mean.
-- Tag numbers and claims confirmed in code with a small "checked" tag. Mark anything taken only from docs as "(docs only)".
-- Near the end: how the gaps map to the user's own work (for example their tickets), then a self-check quiz of 10-12 questions with answers in `<details>`, then a "where to look in the code" table.
-- **Dark mode:** follow the system setting with `@media (prefers-color-scheme: dark)`. Define colours as CSS variables and override them in the dark block, including callout backgrounds, code, tables and the sidebar. Keep figures on a white panel so the diagram images stay readable.
-- If the user wants both an easy read and full detail, write two files: the beginner guide, and a "detailed reference" with code snippets, line numbers and every default value. Link between them.
+  - gap boxes
+  - a collapsed "Where in the code" note
+- Tag numbers and claims confirmed in code with `<span class="tag t-check">checked</span>`. Mark anything taken only from docs as "(docs only)".
+- Near the end: gaps mapped to the user's own work, a quiz of 10-12 questions, and a "where to look in the code" table. Mark these fixed sections, and sections 0 and 1, with `data-nolint` on the `<h2>`.
+- If the user wants both an easy read and full detail, build two guides from two content files, the second being a detailed reference with code snippets and line numbers. Link them to each other.
 
-**Diagrams in reports are PNGs, not ASCII:**
-- Generate SVG from a small dependency-free script (Python stdlib is enough), then convert with `rsvg-convert -z 2 in.svg -o out.png`. Check which tools exist first (`dot`, `mmdc`, `rsvg-convert`); don't assume any.
-- Keep the generator script next to the images (for example `docs/study/diagrams/`) so the user can edit and re-run it.
-- Good default set: big picture, the main loop or flow, one request end to end, the data model, plus one diagram per hard concept (thresholds, caching, cycles, what's measured).
-- **Look at every PNG** after rendering (read the image) and fix overlapping text, labels on top of lines, arrows drawn under boxes, empty space and clipped text before moving on. Expect 1-3 rounds.
-- **Route arrows with explicit points.** Give the generator `start`, `end` and `via` points and draw right-angle paths. Centre-to-centre lines cut through boxes and labels once a diagram has more than a few boxes.
-  - Give loop-back arrows, such as "a reply creates a new turn", their own lane above or below everything else, with canvas padding. Never run one through the title.
-  - Keep lines clear of dashed group labels.
-- **Order decision flows as the code checks them.** For example, if a rule to "always ask" outranks "reads always run", draw the rule check first.
-- **Keep diagram titles consistent with the text.** Don't put a claim in a title that a gap box contradicts, such as "never retried" when the code retries once.
-- Write the generator so that one function draws one diagram. Then a single diagram can be replaced without breaking the rest.
+### Diagrams
+- Good default set: big picture, the main loop or flow, one request end to end, the data model, plus one diagram per hard concept.
+- Route arrows with `start`, `via` and `end` points as right-angle paths. Centre-to-centre arrows only work between neighbouring boxes.
+- Give loop-back arrows their own lane above or below everything else.
+- Order decision flows as the code checks them. For example, if a rule to "always ask" outranks "reads always run", draw the rule check first.
+- Keep titles consistent with the text: don't title a diagram "never retried" if a gap box says the code retries once.
 
-**Verify before handing over:**
-- The HTML parses, and every `img src` exists.
-- Screenshot it with headless Chrome in light and dark mode (`--headless=new --virtual-time-budget=3000 --blink-settings=preferredColorScheme=0` for dark, `=1` for light) and look at the result.
-  - Don't add a `#fragment` to the `file://` URL. It can render a blank page.
-  - To see the middle of a long page, use a tall window (for example `--window-size=1400,9000`) and crop the screenshot (`sips -c <h> <w> --cropOffset <y> 0` on macOS).
-- Claims that matter (gaps, bugs, defaults) were checked in the code yourself, not only taken from a subagent's summary. Label anything unchecked.
-
-**Gathering material:** for a large area, read in parallel, for example one subagent per syllabus area (about 5). Run them in the background and write the diagram generator while they work.
-
-Give each subagent the same brief, so the results slot straight into sections:
+### Gathering material
+For a large area, read in parallel, for example one subagent per syllabus area (about 5), running in the background. Give each one the same brief, so the results slot straight into sections:
 1. Key words: term, one-line meaning, a concrete example (8-12 terms).
 2. The main flow in 6-9 steps, naming **who decides** each step (code, a small model, the main model, the user).
 3. The data model: what one row means, the key fields and statuses, and a realistic sample row.
@@ -483,4 +498,4 @@ No ceremony. When the user stops asking, the session is over. No proactive summa
 14. **Write notes when leaving a section (if enabled).** If the user opted in to notes, write the completed section to `~/.claude/teachme/<topic-slug>-notes.md` before moving to the next top-level section or at session end -- capturing the full arc: initial chunk, follow-ups, deeper dives, Q&A. Write only at section transition points; always append. Skip entirely if the user said no.
 15. **Questions welcome anytime.** User questions always take priority over the planned flow.
 16. **Syllabus tracks coverage.** Generate on session start (scoped to focus/depth), persist to `~/.claude/teachme/<topic-slug>.md`, check off items as covered, nudge when deep. Resume from existing syllabus if one exists for the topic.
-17. **Report mode is a full deliverable.** When the user wants something to study offline, write the HTML guide described in Report Mode: beginner style, PNG diagrams, dark mode, quiz, code pointers. State assumed defaults at the top, and verify the rendering before handing over.
+17. **Report mode is a full deliverable, built from the shipped assets.** Write `content.html` and the diagram definitions only; `build_guide.py` and `diagrams.py` handle layout, dark mode, checks and screenshots. Fix every warning before handing over.
