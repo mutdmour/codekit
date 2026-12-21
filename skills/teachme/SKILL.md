@@ -11,7 +11,7 @@ Guided, opinionated teaching through interactive conversation. Always starts top
 
 Two modes:
 - **Interactive (default):** short chunks, branches, the user steers.
-- **Report:** a single offline HTML study guide, generated in one go. Use it when the user asks for a report, a guide to study later, or says they'll be offline or don't want to wait on questions. See [Report Mode](#report-mode).
+- **Report:** a single offline HTML study guide, generated in one go. Use it when the user picks HTML in Step 2.5, asks for a report or a guide to study later, or says they'll be offline or don't want to wait on questions. See [Report Mode](#report-mode).
 
 ## Teaching Style (applies to both modes)
 
@@ -87,15 +87,15 @@ Read relevant packages, services, dependencies, and callers. For PRs, also fetch
 - Design patterns in use
 - Gaps in the design (missing validation, error handling, tests, etc.)
 
-### Step 2.5: Ask Focus Areas, Depth, Abstraction Level, and Notes
+### Step 2.5: Ask Focus Areas, Depth, Abstraction Level, Notes, and Format
 
-After reading the code, before generating the syllabus, ask the user what they want to focus on, how deep they want to go, how code-specific explanations should be, and whether to record notes. Present this as a single combined question.
+After reading the code, before generating the syllabus, ask the user what they want to focus on, how deep they want to go, how code-specific explanations should be, whether to record notes, and whether they want a chat session or an HTML report. Present this as a single combined question.
 
 Based on your code reading, surface 4-6 meaningful focus area suggestions specific to the topic -- not generic categories, but real areas you found in the code.
 
 Example prompt (adapt to the actual topic):
 
-> Before I build your syllabus, four quick questions:
+> Before I build your syllabus, five quick questions:
 >
 > **What areas do you want to focus on?** (pick one or more, or say "all")
 > - **A) Core execution flow** -- how workflows run end-to-end
@@ -117,8 +117,20 @@ Example prompt (adapt to the actual topic):
 > **Record notes throughout the session?** (default: yes)
 > - **Y) Yes** -- save a running notes document to `~/.claude/teachme/<topic>-notes.md` as we go
 > - **N) No** -- skip notes; session is ephemeral
+>
+> **Format?**
+> - **Chat) Interactive** -- short chunks here, you pick where to go next
+> - **HTML) Report** -- one offline study guide with diagrams and a quiz, built in one go
+
+Always ask the format question. Users who want a document otherwise have to interrupt and ask "are you building an HTML?".
+
+If the user follows any project or global rule about how to number and letter questions, use that style instead of the labels above.
+
+If an answer is ambiguous (for example "3. b. b." when four questions were asked), say in one line how you read it and carry on. Don't ask again.
 
 Wait for the user's response before generating the syllabus.
+
+**Switching to a report mid-session:** if the user asks for HTML after the session has started, keep the focus, depth and abstraction they already chose, unless they say "all" or "full". In that case, widen the scope. Note the switch and the report path in the syllabus's Progress Notes.
 
 **Defaults when the user can't or doesn't want to answer** (report mode, "don't wait on me", bad internet): pick All focus areas weighted to what they mentioned, Standard depth, **Named** abstraction with the beginner Teaching Style, notes on. State the choices you made at the top of the output so they can correct them. Don't default to Code-level: a code-heavy first pass is hard to learn from.
 
@@ -355,6 +367,12 @@ Use when the user wants a document to study on their own instead of an interacti
 
 **Output:** one self-contained HTML file plus an `img/` folder next to it, for example `docs/study/<topic>-study-guide.html`. It must work fully offline: inline CSS and JS, no CDNs, no web fonts, images by relative path.
 
+**Where to save:**
+- If the topic has a workspace or notes repo (for example a project folder whose CLAUDE.md lists "where things live"), save the guide there, not in the code repo.
+- Follow that project's rules. If it says to commit at checkpoints, commit the guide.
+- If it has a "where things live" table, add a pointer to the guide.
+- Otherwise use `docs/study/` in the current directory.
+
 **Structure:**
 - A sidebar table of contents with a checkbox per section. Save ticks in `localStorage` and show "Progress: X/Y sections".
 - Section 0 "Start here": the whole topic in about 8 bullets, a suggested reading plan with times, and a legend for any tags.
@@ -367,6 +385,8 @@ Use when the user wants a document to study on their own instead of an interacti
   - a "Why it matters" box tied to the user's focus
   - "Watch out" / gap callouts where relevant
   - a collapsed "Where in the code" note with 2-4 file paths
+- At the top, a "Choices I made for you" box: scope, depth, code detail, and what the confidence tags mean.
+- Tag numbers and claims confirmed in code with a small "checked" tag. Mark anything taken only from docs as "(docs only)".
 - Near the end: how the gaps map to the user's own work (for example their tickets), then a self-check quiz of 10-12 questions with answers in `<details>`, then a "where to look in the code" table.
 - **Dark mode:** follow the system setting with `@media (prefers-color-scheme: dark)`. Define colours as CSS variables and override them in the dark block, including callout backgrounds, code, tables and the sidebar. Keep figures on a white panel so the diagram images stay readable.
 - If the user wants both an easy read and full detail, write two files: the beginner guide, and a "detailed reference" with code snippets, line numbers and every default value. Link between them.
@@ -376,13 +396,34 @@ Use when the user wants a document to study on their own instead of an interacti
 - Keep the generator script next to the images (for example `docs/study/diagrams/`) so the user can edit and re-run it.
 - Good default set: big picture, the main loop or flow, one request end to end, the data model, plus one diagram per hard concept (thresholds, caching, cycles, what's measured).
 - **Look at every PNG** after rendering (read the image) and fix overlapping text, labels on top of lines, arrows drawn under boxes, empty space and clipped text before moving on. Expect 1-3 rounds.
+- **Route arrows with explicit points.** Give the generator `start`, `end` and `via` points and draw right-angle paths. Centre-to-centre lines cut through boxes and labels once a diagram has more than a few boxes.
+  - Give loop-back arrows, such as "a reply creates a new turn", their own lane above or below everything else, with canvas padding. Never run one through the title.
+  - Keep lines clear of dashed group labels.
+- **Order decision flows as the code checks them.** For example, if a rule to "always ask" outranks "reads always run", draw the rule check first.
+- **Keep diagram titles consistent with the text.** Don't put a claim in a title that a gap box contradicts, such as "never retried" when the code retries once.
+- Write the generator so that one function draws one diagram. Then a single diagram can be replaced without breaking the rest.
 
 **Verify before handing over:**
 - The HTML parses, and every `img src` exists.
-- Screenshot it with headless Chrome in light and dark mode (`--headless=new --virtual-time-budget=3000 --blink-settings=preferredColorScheme=0` for dark) and look at the result.
+- Screenshot it with headless Chrome in light and dark mode (`--headless=new --virtual-time-budget=3000 --blink-settings=preferredColorScheme=0` for dark, `=1` for light) and look at the result.
+  - Don't add a `#fragment` to the `file://` URL. It can render a blank page.
+  - To see the middle of a long page, use a tall window (for example `--window-size=1400,9000`) and crop the screenshot (`sips -c <h> <w> --cropOffset <y> 0` on macOS).
 - Claims that matter (gaps, bugs, defaults) were checked in the code yourself, not only taken from a subagent's summary. Label anything unchecked.
 
-**Gathering material:** for a large area, read in parallel (for example one subagent per subsystem), then spot-check the important claims before writing.
+**Gathering material:** for a large area, read in parallel, for example one subagent per syllabus area (about 5). Run them in the background and write the diagram generator while they work.
+
+Give each subagent the same brief, so the results slot straight into sections:
+1. Key words: term, one-line meaning, a concrete example (8-12 terms).
+2. The main flow in 6-9 steps, naming **who decides** each step (code, a small model, the main model, the user).
+3. The data model: what one row means, the key fields and statuses, and a realistic sample row.
+4. Rules with numbers, only the ones verified in code, each with its file.
+5. Strengths, weaknesses, admitted limits and gaps, with evidence.
+6. 2-4 "where in the code" paths.
+7. 3 quiz questions with answers.
+
+Tell each subagent to mark anything not checked in code as "(docs only)" and to report places where the docs contradict the code.
+
+Then grep the code yourself for the numbers and contradictions you will state. **Docs-versus-code contradictions are high-value findings.** Put them in gap boxes and list them in the hand-over message.
 
 ## Code References
 
@@ -427,7 +468,7 @@ No ceremony. When the user stops asking, the session is over. No proactive summa
 ## Key Rules
 
 1. **Always read actual code** before teaching. Base everything on what you find in the code.
-2. **Ask focus, depth, abstraction level, and notes preference before generating the syllabus.** Step 2.5 is mandatory -- always ground the syllabus in what you actually found in the code.
+2. **Ask focus, depth, abstraction level, notes preference and format (chat or HTML) before generating the syllabus.** Step 2.5 is mandatory -- always ground the syllabus in what you actually found in the code.
 3. **Data structure first when data is central, then example or flow, then explanation.** For data-centric topics (schemas, models, state shape, persisted entities, message formats), lead the big picture with the core data structure -- key fields, types, relationships -- so the user has the vocabulary for everything that follows. Then the concrete scenario walkthrough (real class/method names, 5-8 steps), then the architecture graph, then prose. Skip the schema step only when the topic truly has no central data shape.
 4. **Top-down always.** Even for a specific file, start with where it fits before explaining what it does.
 5. **Short chunks in bullets.** About 8-15 bullets max per chunk, with an "In short" opener and an example. Then pause with branches. One chunk, one message.
