@@ -73,6 +73,17 @@ details summary { cursor: pointer; font-weight: 600; }
 .t-prod { background: #e0e7ff; color: #312e81; }
 .t-check { background: #f1f5f9; color: #334155; }
 .quiz li { margin-bottom: 10px; }
+.ver { color: var(--muted); font-size: 14px; margin-top: -6px; }
+.changes { background: var(--why-bg); border-color: var(--why-line); }
+.changes li { margin-bottom: 4px; }
+.upd { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 10px; background: var(--warn-bg); border: 1px solid var(--warn-line); vertical-align: 4px; }
+nav li.changed a::after { content: " •"; color: var(--warn-line); }
+details.diff { font-size: 14px; }
+.diff .ver-h { color: var(--muted); margin: 8px 0 2px; }
+.diff .del, .diff .add { font-family: ui-monospace, Menlo, monospace; padding: 1px 6px; white-space: pre-wrap; }
+.diff .del { background: var(--gap-bg); text-decoration: line-through; }
+.diff .add { background: var(--ex-bg); }
+.diff .del::before { content: "− "; } .diff .add::before { content: "+ "; }
 .quiz details { margin: 4px 0 0; }
 @media (max-width: 900px) { nav { position: static; width: auto; } main { margin-left: 0; padding: 20px; } }
 </style>
@@ -90,6 +101,9 @@ details summary { cursor: pointer; font-weight: 600; }
 <main>
 <h1>{{TITLE}}</h1>
 <p class="sub">{{SUBTITLE}}</p>
+{{VERSION_INFO}}
+<div id="since"></div>
+{{CHANGES}}
 {{BODY}}
 </main>
 
@@ -101,6 +115,31 @@ details summary { cursor: pointer; font-weight: 600; }
   function store(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
   var saved = load(key);
   var manualOff = load(offKey);
+  var version = {{VERSION}};
+  var changedIn = {{CHANGES_JSON}};
+  var seenKey = key + '-seen-version';
+  var seen = +localStorage.getItem(seenKey) || 0;
+  var fresh = [];
+  if (seen && seen < version) {
+    Object.keys(changedIn).forEach(function (v) {
+      if (+v > seen) changedIn[v].forEach(function (id) {
+        if (fresh.indexOf(id) < 0) fresh.push(id);
+        delete saved[id];
+        delete manualOff[id];
+      });
+    });
+    store(key, saved);
+    store(offKey, manualOff);
+  }
+  try { localStorage.setItem(seenKey, version); } catch (e) {}
+  if (fresh.length) {
+    var since = document.getElementById('since');
+    since.className = 'box warn';
+    since.innerHTML = '<b>Updated since your last visit (v' + seen + ' → v' + version + ')</b><br>' + fresh.map(function (id) {
+      var a = document.querySelector('#toc a[href="#' + id + '"]');
+      return '<a href="#' + id + '">' + (a ? a.textContent : id) + '</a>';
+    }).join(' · ') + '<br>These sections are unticked so you can read them again.';
+  }
   var boxes = document.querySelectorAll('#toc input[type=checkbox]');
   var byId = {};
   function update() {

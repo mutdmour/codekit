@@ -1,20 +1,26 @@
 #!/usr/bin/env python3
 """Build a teachme study guide from a content file and check it.
 
-    python3 build_guide.py content.html guide.html --title "Nod" --subtitle "Written ..." [--shots DIR]
+    python3 build_guide.py content.html guide.html --title "Nod" --subtitle "Written ..." \
+        [--source REPO] [--note "What changed"] [--shots DIR]
 
 content.html holds only the sections: each starts with <h2 id="...">Title</h2>.
 The sidebar, progress tracking, styles and dark mode come from guide_template.html.
 Add data-nolint to an <h2> to skip the per-section checks (quiz, code map).
+Each build records a version in guide.history.json next to the guide: the --source repo's commit,
+the --note, and which sections changed. Changed sections get a badge and a diff in the page.
 --shots saves light and dark screenshots of the whole page in 2400px slices.
 """
 import argparse
 import html
+import json
 import os
 import re
 import shutil
 import subprocess
 from html.parser import HTMLParser
+
+import versions
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
@@ -88,19 +94,37 @@ def lint(body, out_dir):
     return warnings
 
 
-def build(content_path, out_path, title, subtitle):
+def snapshot(body, found):
+    titles = {sid: name for sid, name, _, _ in found}
+    return {sid: {"title": titles[sid], "lines": versions.text_lines(text)}
+            for sid, _, text in section_bodies(body, found)}
+
+
+def toc_item(sid, name, changed):
+    cls = ' class="changed"' if sid in changed else ""
+    return f'    <li{cls}><input type="checkbox" data-s="{sid}"><a href="#{sid}">{html.escape(name)}</a></li>'
+
+
+def build(content_path, out_path, title, subtitle, source=None, note=None):
     with open(content_path) as f:
         body = re.sub(r"<!--.*?-->", "", f.read(), flags=re.S)
     with open(os.path.join(HERE, "guide_template.html")) as f:
         template = f.read()
     found = sections(body)
-    toc = "\n".join(
-        f'    <li><input type="checkbox" data-s="{sid}"><a href="#{sid}">{html.escape(name)}</a></li>'
-        for sid, name, _, _ in found)
+    history = versions.record(os.path.splitext(out_path)[0] + ".history.json", snapshot(body, found), source, note)
+    changed = versions.latest_ids(history)
+    toc = "\n".join(toc_item(sid, name, changed) for sid, name, _, _ in found)
     key = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-") + "-progress"
-    page = (template.replace("{{TOC}}", toc).replace("{{BODY}}", body)
-            .replace("{{SECTION_COUNT}}", str(len(found))).replace("{{STORAGE_KEY}}", key)
-            .replace("{{TITLE}}", html.escape(title)).replace("{{SUBTITLE}}", subtitle))
+    fills = {
+        "{{TOC}}": toc, "{{SECTION_COUNT}}": str(len(found)), "{{STORAGE_KEY}}": key,
+        "{{TITLE}}": html.escape(title), "{{SUBTITLE}}": subtitle,
+        "{{VERSION}}": str(history["versions"][-1]["version"]),
+        "{{VERSION_INFO}}": versions.version_line(history),
+        "{{CHANGES}}": versions.changes_box(history, {sid: name for sid, name, _, _ in found}),
+        "{{CHANGES_JSON}}": json.dumps(versions.changed_map(history)),
+        "{{BODY}}": versions.mark_sections(body, history),
+    }
+    page = re.sub(r"\{\{[A-Z_]+\}\}", lambda m: fills[m.group(0)], template)
     with open(out_path, "w") as f:
         f.write(page)
     return lint(body, os.path.dirname(os.path.abspath(out_path)))
@@ -153,9 +177,11 @@ def main():
     parser.add_argument("out")
     parser.add_argument("--title", required=True)
     parser.add_argument("--subtitle", default="")
+    parser.add_argument("--source", help="git repo the guide explains; its commit is recorded")
+    parser.add_argument("--note", help="one line on what changed in this version")
     parser.add_argument("--shots", help="folder for light and dark screenshots")
     args = parser.parse_args()
-    warnings = build(args.content, args.out, args.title, args.subtitle)
+    warnings = build(args.content, args.out, args.title, args.subtitle, args.source, args.note)
     for warning in warnings:
         print("WARN", warning)
     print(f"built {args.out}, {len(warnings)} warnings")

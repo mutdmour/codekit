@@ -370,7 +370,7 @@ The skill ships the parts that never change. **Don't write CSS, JS, page layout,
 | Asset (in this skill's `assets/` folder) | What it does |
 |---|---|
 | `guide_template.html` | Page layout, styles, dark mode (diagrams are inverted so they are not glaring white), sidebar with checkboxes and progress. As the reader scrolls, it highlights the section in view, sets the URL `#id`, and ticks sections they have read; a manual untick sticks. Used by the builder; don't copy it. |
-| `build_guide.py` | Turns `content.html` into the guide. Builds the sidebar from each `<h2 id>`. Checks for missing images, unbalanced tags, sections without an "In short" or example box, and a quiz outside 10-12 questions. `--shots DIR` saves light and dark screenshots of the whole page in slices. |
+| `build_guide.py` | Turns `content.html` into the guide. Builds the sidebar from each `<h2 id>`. Checks for missing images, unbalanced tags, sections without an "In short" or example box, and a quiz outside 10-12 questions. `--shots DIR` saves light and dark screenshots of the whole page in slices. Records each version in `<guide>.history.json` (see [Updating a guide](#updating-a-guide)). |
 | `content_starter.html` | Skeleton of every section type, with the components: `box short / ex / why / warn / gap`, figure, "Where in the code" details, and tags. |
 | `diagrams.py` | Diagram library: boxes, shapes, groups, arrows with explicit routes, sequence diagrams. Every save prints layout warnings (arrows through boxes or titles or group labels, overlapping labels, text overflowing a box). |
 | `diagram_starter.py` | Example generator: a big picture, a decision flow, a sequence. |
@@ -392,10 +392,25 @@ The skill ships the parts that never change. **Don't write CSS, JS, page layout,
 5. **Build and check:**
    ```bash
    python3 $A/build_guide.py docs/study/content.html docs/study/<topic>-study-guide.html \
-     --title "<Topic>: a study guide" --subtitle "Written <date>, from <repo> at <commit>" --shots /tmp/<topic>-shots
+     --title "<Topic>: a study guide" --subtitle "Written <date>, from <repo>" \
+     --source <path to the code repo> --shots /tmp/<topic>-shots
    ```
+   `--source` records the repo's current commit as version 1. Commit `content.html` and the `.history.json` next to the guide: updates need both.
    Fix every `WARN`, or keep one on purpose and say why. Read at least the first light slice, the first dark slice and one slice with a diagram.
 6. **Hand over:** the guide's absolute path, what it covers, the defaults you chose, and the most important findings.
+
+### Updating a guide
+Use when the user asks to update, refresh or "catch up" an existing guide. The goal: the reader sees exactly what changed.
+1. Read `<guide>.history.json`. The last version's `commit` is the code the guide describes.
+2. In the source repo, `git fetch` and list what changed since then: `git log --oneline <commit>..origin/<default>` and `git diff --stat <commit>..origin/<default>`. Read the diffs that touch the areas the guide covers.
+3. Edit only the sections whose facts changed in `content.html` (and diagrams, if needed). Keep section ids stable: the history matches sections by id. Add a new section for a new area.
+4. Check out or point `--source` at the new commit and rebuild with `--note "<one line on what changed in the code>"`.
+5. The builder starts a new version when any section text changed, a section was added or removed, or the commit moved. The page then shows:
+   - the version and source commit under the title, and a "What changed in this guide" list (newest first, with a GitHub compare link for the code range);
+   - an "updated in vN" or "new in vN" badge on each changed section, with a collapsed line diff of every version's changes;
+   - a dot in the sidebar on sections changed in the latest version;
+   - for returning readers, a banner listing sections changed since their last visit. Those sections are unticked so they get read again.
+6. Hand over: the new version number, the code range, and the sections that changed. Rebuilding with nothing changed keeps the version.
 
 ### Where to save
 - If the topic has a workspace or notes repo (for example a project folder whose CLAUDE.md lists "where things live"), save the guide there, not in the code repo.
