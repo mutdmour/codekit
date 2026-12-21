@@ -369,7 +369,7 @@ The skill ships the parts that never change. **Don't write CSS, JS, page layout,
 
 | Asset (in this skill's `assets/` folder) | What it does |
 |---|---|
-| `guide_template.html` | Page layout, styles, dark mode, sidebar with checkboxes and progress. Used by the builder; don't copy it. |
+| `guide_template.html` | Page layout, styles, dark mode, sidebar with checkboxes and progress. As the reader scrolls, it highlights the section in view, sets the URL `#id`, and ticks sections they have read; a manual untick sticks. Used by the builder; don't copy it. |
 | `build_guide.py` | Turns `content.html` into the guide. Builds the sidebar from each `<h2 id>`. Checks for missing images, unbalanced tags, sections without an "In short" or example box, and a quiz outside 10-12 questions. `--shots DIR` saves light and dark screenshots of the whole page in slices. |
 | `content_starter.html` | Skeleton of every section type, with the components: `box short / ex / why / warn / gap`, figure, "Where in the code" details, and tags. |
 | `diagrams.py` | Diagram library: boxes, shapes, groups, arrows with explicit routes, sequence diagrams. Every save prints layout warnings (arrows through boxes or titles or group labels, overlapping labels, text overflowing a box). |

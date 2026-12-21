@@ -40,6 +40,7 @@ nav li { display: flex; gap: 8px; align-items: flex-start; padding: 4px 0; }
 nav li input { margin-top: 4px; }
 nav li a { text-decoration: none; color: var(--fg); }
 nav li a:hover { color: var(--link); }
+nav li a.active { color: var(--link); font-weight: 600; }
 main { margin-left: 290px; padding: 32px 48px 80px; max-width: 1040px; }
 h1 { font-size: 30px; margin: 0 0 6px; }
 h2 { font-size: 24px; margin: 56px 0 12px; padding-top: 12px; border-top: 1px solid var(--line); }
@@ -91,9 +92,13 @@ details summary { cursor: pointer; font-weight: 600; }
 <script>
 (function () {
   var key = '{{STORAGE_KEY}}';
-  var saved = {};
-  try { saved = JSON.parse(localStorage.getItem(key) || '{}'); } catch (e) {}
+  var offKey = key + '-manual-off';
+  function load(k) { try { return JSON.parse(localStorage.getItem(k) || '{}'); } catch (e) { return {}; } }
+  function store(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  var saved = load(key);
+  var manualOff = load(offKey);
   var boxes = document.querySelectorAll('#toc input[type=checkbox]');
+  var byId = {};
   function update() {
     var done = 0;
     boxes.forEach(function (b) { if (b.checked) done++; });
@@ -101,19 +106,62 @@ details summary { cursor: pointer; font-weight: 600; }
     document.getElementById('bar').style.width = (100 * done / boxes.length) + '%';
   }
   boxes.forEach(function (b) {
+    byId[b.dataset.s] = b;
     b.checked = !!saved[b.dataset.s];
     b.addEventListener('change', function () {
       saved[b.dataset.s] = b.checked;
-      try { localStorage.setItem(key, JSON.stringify(saved)); } catch (e) {}
+      if (b.checked) delete manualOff[b.dataset.s]; else manualOff[b.dataset.s] = true;
+      store(key, saved);
+      store(offKey, manualOff);
       update();
     });
   });
   update();
+
   var q = new URLSearchParams(location.search);
   if (q.get('top')) document.querySelector('main').style.marginTop = (-q.get('top')) + 'px';
   function measure() { document.documentElement.setAttribute('data-page-height', document.documentElement.scrollHeight); }
   measure();
   window.addEventListener('load', measure);
+  if (q.get('top')) return;
+
+  var heads = Array.prototype.slice.call(document.querySelectorAll('main h2[id]'));
+  var current = null;
+  var pending = false;
+  function top(el) { return el.getBoundingClientRect().top + window.scrollY; }
+  function complete(id) {
+    var b = byId[id];
+    if (!b || b.checked || manualOff[id]) return;
+    b.checked = true;
+    saved[id] = true;
+    store(key, saved);
+    update();
+  }
+  function setCurrent(id) {
+    if (id === current) return;
+    current = id;
+    document.querySelectorAll('#toc a').forEach(function (a) {
+      a.classList.toggle('active', a.getAttribute('href') === '#' + id);
+    });
+    history.replaceState(null, '', id ? '#' + id : location.pathname + location.search);
+  }
+  function onScroll() {
+    pending = false;
+    var y = window.scrollY;
+    var viewBottom = y + window.innerHeight;
+    var atEnd = viewBottom >= document.documentElement.scrollHeight - 2;
+    var reading = null;
+    heads.forEach(function (h, i) {
+      var start = top(h);
+      var end = i + 1 < heads.length ? top(heads[i + 1]) : document.documentElement.scrollHeight;
+      if (start <= y + 120) reading = h.id;
+      if ((start < y && end <= viewBottom) || (atEnd && start < viewBottom)) complete(h.id);
+    });
+    setCurrent(reading);
+  }
+  window.addEventListener('scroll', function () {
+    if (!pending) { pending = true; requestAnimationFrame(onScroll); }
+  }, { passive: true });
 })();
 </script>
 </body>
