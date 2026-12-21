@@ -60,6 +60,10 @@ code { background: var(--code); padding: 1px 5px; border-radius: 4px; font-size:
 .gap { background: var(--gap-bg); border-color: var(--gap-line); }
 figure { margin: 18px 0; background: #ffffff; border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
 figure img { width: 100%; height: auto; display: block; }
+@media (prefers-color-scheme: dark) {
+  figure { background: #1c1f26; }
+  figure img { filter: invert(.88) hue-rotate(180deg); }
+}
 figcaption { color: #475569; font-size: 14px; margin-top: 6px; }
 details { border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px; margin: 12px 0; }
 details summary { cursor: pointer; font-weight: 600; }
