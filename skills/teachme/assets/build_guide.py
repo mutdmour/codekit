@@ -114,7 +114,8 @@ def build(content_path, out_path, title, subtitle, source=None, note=None):
     history = versions.record(os.path.splitext(out_path)[0] + ".history.json", snapshot(body, found), source, note)
     changed = versions.latest_ids(history)
     toc = "\n".join(toc_item(sid, name, changed) for sid, name, _, _ in found)
-    key = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-") + "-progress"
+    stem = os.path.splitext(os.path.basename(out_path))[0]
+    key = re.sub(r"[^a-z0-9]+", "-", stem.lower()).strip("-") + "-progress"
     fills = {
         "{{TOC}}": toc, "{{SECTION_COUNT}}": str(len(found)), "{{STORAGE_KEY}}": key,
         "{{TITLE}}": html.escape(title), "{{SUBTITLE}}": subtitle,

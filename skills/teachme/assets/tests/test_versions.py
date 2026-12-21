@@ -99,6 +99,10 @@ class VersionTest(unittest.TestCase):
         self.assertIn('<div class="del">alpha</div>', html)
         self.assertIn('<div class="del">beta</div>', html)
 
+    def test_progress_key_comes_from_the_file_name_so_title_edits_keep_progress(self):
+        html = self.guide.build(section("s0", "alpha") + QUIZ)
+        self.assertIn("var key = 'guide-progress';", html)
+
     def test_source_commit_is_recorded_and_shown(self):
         repo = make_repo(self._tmp.name)
         html = self.guide.build(section("s0", "alpha") + QUIZ, source=repo)
